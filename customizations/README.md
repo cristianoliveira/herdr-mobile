@@ -2,10 +2,11 @@
 
 Maintain these customizations directly on this fork's `main` branch. The app
 reads a definition home on the definition machine; by default it is
-`${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile`. Its bootstrap `config.json`
-can select an existing writable directory, as described in
-[development.md](../docs/development.md#definition-home). Keep that bootstrap
-file in the standard directory, outside this selected home.
+`${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile`. Set `HERDR_MOBILE_HOME` in
+the environment that launches the definition machine's core to select this
+checkout's `customizations/` directory instead. See
+[development.md](../docs/development.md#definition-home). The earlier bootstrap
+`config.json` approach has been replaced; that file is no longer read.
 
 - `mods/personal-spaces/`: Spaces with icon-only Search/Add corner menu.
 - `mods/personal-agents/`: Working → Needs attention → Done → Idle ordering; pinned agents first.
