@@ -1,6 +1,6 @@
 # Personal phone definition
 
-Maintain these customizations on branch `custom/personal-definition`:
+Maintain these customizations directly on this fork's `main` branch:
 
 - `mods/personal-spaces/`: Spaces with icon-only Search/Add corner menu.
 - `mods/personal-agents/`: Working → Needs attention → Done → Idle ordering; pinned agents first.
@@ -31,6 +31,7 @@ and settings. Keep the destination `mods/` and `layouts/` directories real so
 the app can manage its own files beside these links. Back up any existing
 non-symlink files before replacing them.
 
-The current machine is already linked. Links point to this checkout, so keep
-this branch checked out while using the customization. Use a dedicated worktree
-and relink to it if other branches need to be checked out at the same time.
+The current machine is already linked. Links point to this checkout. Keep
+`main` checked out while using the customization; branches without these files
+will leave the links broken. Rebase the fork onto upstream periodically and
+run the checker again after updating.
