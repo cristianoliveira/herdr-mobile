@@ -29,15 +29,20 @@ Keep the phone open and connected to this definition machine. Read `.error`
 files under `~/.config/herdr-mobile/` after changes. Keep generated guides,
 shipped mods, `installed.json` and runtime error files outside this directory.
 
-## Links
+## Link the definition home
 
-Link each of the six configuration files to its matching path under
-`~/.config/herdr-mobile/`: both files in each personal mod, the personal layout,
-and settings. Keep the destination `mods/` and `layouts/` directories real so
-the app can manage its own files beside these links. Back up any existing
-non-symlink files before replacing them.
+Link the whole definition home to this directory. Back up any existing
+`~/.config/herdr-mobile` folder before linking; do not overwrite it.
+From the repository root, with the destination absent:
 
-The current machine is already linked. Links point to this checkout. Keep
-`main` checked out while using the customization; branches without these files
-will leave the links broken. Rebase the fork onto upstream periodically and
-run the checker again after updating.
+```sh
+ln -s "$PWD/customizations" "$HOME/.config/herdr-mobile"
+```
+
+The current machine uses this single directory link. No environment override
+or individual file links are needed. The app follows the link and manages its
+shipped files beside the personal files; generated files are Git-ignored.
+
+Keep `main` checked out while using the customization; branches without these
+files will leave the link broken. Rebase the fork onto upstream periodically
+and run the checker again after updating.
