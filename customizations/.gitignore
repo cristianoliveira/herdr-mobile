@@ -1,0 +1,13 @@
+# Files written by Herdr Mobile when this directory is linked as a definition home.
+AGENTS.md
+check.mjs
+herdr.d.ts
+herdr-ui.d.ts
+installed.json
+icons/
+*.error
+mods/*.error
+mods/*/*.error
+mods/*-edited/
+layouts/*.json.old-*
+settings.json.old-*
