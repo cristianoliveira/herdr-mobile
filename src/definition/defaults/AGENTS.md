@@ -10,12 +10,7 @@ layout or a mod here and the phone follows within a few seconds, if the app is
 open. When the person asks for something on their phone ("a tab with my
 PRs", "show the branch under each space", "move search to the bottom"), you
 do it by editing these files. The shipped screens (Spaces, Agents, a space's
-tabs, the menus) are mods made from the same parts you have. By default,
-the definition home is `${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile`.
-`HERDR_MOBILE_HOME` on herdr-core selects another existing writable directory.
-Set it in the environment that starts herdr-core and restart the core; setting
-it only in the phone or an `hc` client shell is not enough. Use the selected
-home path in the examples below.
+tabs, the menus) are mods made from the same parts you have.
 
 It works like herdr-app desktop's `~/.config/herdr-app`, made for a phone.
 Desktop mods don't run here: their GPUI builders are different. The ideas,
@@ -48,7 +43,7 @@ the app's header (it carries the ⋯ menu that reaches Settings).
 
 ## Changing things safely
 
-- **Check every change:** `node "${HERDR_MOBILE_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile}/check.mjs"` checks
+- **Check every change:** `node check.mjs` in this folder checks
   settings.json, every layout and every mod: it loads, starts and draws each
   mod once with sample data. `node check.mjs prs spaces` checks only those
   mods. It prints `file:line: message` and exits 1 on problems. It needs
@@ -83,10 +78,9 @@ the app's header (it carries the ⋯ menu that reaches Settings).
 ships new versions. If you edit one, the next connect moves your version
 aside (`mods/spaces-edited/`, `layouts/main-edited.json`) and puts the
 shipped one back. To change a shipped mod, copy it under a new name and
-point the layout at your copy:
+point the layout at your copy. From this folder:
 
 ```sh
-cd "${HERDR_MOBILE_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile}"
 cp -r mods/spaces mods/my-spaces            # then edit mods/my-spaces
 cp layouts/main.json layouts/mine.json      # then use "my-spaces" in it
 echo '{ "layout": "mine" }' > settings.json
@@ -272,8 +266,7 @@ the valid ones. Terminals are named by their `address`.
   space with one tab: a shell, or `argv` like `["pi"]`, in `folder`, default
   that machine's home; returns `{ space, tab, terminal }`),
   `tab.new {space, name?, folder?, argv?}` (returns `{ tab, terminal }`),
-  `space.close {id, confirmed?}` and `tab.close {id, confirmed?}` (end their
-  terminals; they ask the person first unless `confirmed`),
+  `space.close {id}` and `tab.close {id}` (end their terminals),
   `space.rename {id, name}`, `tab.rename {id, name}` (`""`: unnamed again),
   `space.move {id, index}`, `tab.move {id, index}` (1 is first).
 - Terminals: `terminal.send {terminal, text}` (paste and press Enter),
@@ -293,8 +286,8 @@ and agents (`hc --help`).
 search and +), `agents` (priority or grouped, pins, sub-agents, the
 `agents.needs` badge), `space` (a space's tabs, opened with screen.open),
 `new-menu` (a terminal or an agent, a space, a worktree), `menu` (what you
-can do to a space, a tab or an agent), `prompt` and `confirm` (dialogs that
-run a command), `picker` (search), `worktree`, `changes` (git changes, a
+can do to a space, a tab or an agent), `prompt` (a dialog that runs a
+command), `picker` (search), `worktree`, `changes` (git changes, a
 diff, commit), `toast` (how `notify` looks). Read them before writing
 something similar, and copy them to change them.
 
@@ -305,5 +298,5 @@ something similar, and copy them to change them.
 - Don't touch shipped mods or layouts in place: copy them.
 - The person sees changes only while the app is open; tell them to open it
   (and that the definition machine is this one) if they don't see yours.
-- After every change: `node ~/.config/herdr-mobile/check.mjs`, then the
+- After every change: `node check.mjs`, then the
   `.error` files.

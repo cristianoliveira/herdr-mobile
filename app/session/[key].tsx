@@ -17,8 +17,9 @@ export default function SessionScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   useFleet();
   const settings = useSettings();
-  const route = fleet.route(key);
-  const session = route?.session;
+  // The session stays while its machine reconnects; only the connection comes and goes.
+  const session = fleet.snapshot().sessions.find((s) => s.key === key);
+  const conn = fleet.route(key)?.conn ?? null;
   const t = session?.terminal;
   const live = t?.state === "live";
   const [view, setView] = useState<TerminalMode>(settings.defaultMode);
@@ -54,23 +55,27 @@ export default function SessionScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t?.state]);
 
+  const actionsButton = (
+    <Pressable hitSlop={10} onPress={() => setActions(true)} disabled={!session} accessibilityRole="button" accessibilityLabel="Session actions">
+      <Ionicons name="ellipsis-vertical" size={22} color={colors.text} />
+    </Pressable>
+  );
+
   return (
     <View style={[styles.screen, { paddingBottom: keyboard }]}>
       <Stack.Screen
         options={{
           title: title.current,
-          headerRight: () => (
-            <Pressable hitSlop={10} onPress={() => setActions(true)} disabled={!session} accessibilityRole="button" accessibilityLabel="Session actions">
-              <Ionicons name="ellipsis-vertical" size={22} color={colors.text} />
-            </Pressable>
-          ),
+          headerRight: () => actionsButton,
+          // See app/index.tsx: no light Liquid Glass pill behind the button on iOS 26.
+          unstable_headerRightItems: () => [{ type: "custom", element: actionsButton, hidesSharedBackground: true }],
         }}
       />
-      {t && route ? (
+      {t && session ? (
         <TerminalView
           ref={terminal}
-          conn={route.conn}
-          address={route.address}
+          conn={conn}
+          address={session.address}
           cols={t.cols}
           rows={t.rows}
           pid={t.pid}
@@ -84,8 +89,8 @@ export default function SessionScreen() {
           <Text style={styles.muted}>{reachable ? "This session has ended." : "Reconnecting…"}</Text>
         </View>
       )}
-      {live && route ? (
-        <TerminalInput ref={input} sessionKey={key} route={route} terminal={terminal} keyboardHeight={keyboard} />
+      {live && session ? (
+        <TerminalInput ref={input} sessionKey={key} terminal={terminal} keyboardHeight={keyboard} />
       ) : (
         <View style={{ height: Math.max(insets.bottom, space.sm) }} />
       )}

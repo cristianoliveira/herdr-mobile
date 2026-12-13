@@ -1,7 +1,7 @@
 // Commands against a real scratch core: spaces and tabs made, named, moved
 // and closed through the machine's herdr-app document, as desktop reads it.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -16,7 +16,6 @@ const env = { XDG_STATE_HOME: join(scratch, "state"), XDG_RUNTIME_DIR: join(scra
 const M: MachineConfig = { id: "c", name: "c", host: "hmcmd", port: 22, user: "me" };
 let fleet: Fleet;
 let machine: string;
-const confirmed: unknown[] = [];
 
 function until<T>(check: () => T | undefined | false, ms = 15_000): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -37,7 +36,6 @@ const ctx = (): CommandContext => ({
   fleet,
   data,
   nav: { openScreen() {}, back() {}, selectTab() {}, showTerminal() {}, settings() {}, machines() {} },
-  confirm: (...a) => void confirmed.push(a),
   clipboard: async () => {},
   presize: async () => {},
   definition: { switchLayout: async () => {}, cloneLayout: async () => "", cloneMod: async () => "", resetLayout: async () => {}, reload: async () => {} },
@@ -64,9 +62,10 @@ afterAll(() => {
 });
 
 test("space.new makes a kept, labeled terminal and its document entry", async () => {
-  const r: any = await runCommand(ctx(), "space.new", { machine, name: "work", folder: "/tmp", tab: "first", argv: ["cat"] });
+  const folder = realpathSync(scratch);
+  const r: any = await runCommand(ctx(), "space.new", { machine, name: "work", folder, tab: "first", argv: ["cat"] });
   const s = await until(() => data().spaces.find((x) => x.id === r.space && x.named && x.tabs[0]?.terminals.length));
-  expect(s).toMatchObject({ name: "work", named: true, machine, folder: "/tmp", tabs: [{ id: r.tab, name: "first", terminals: [r.terminal] }] });
+  expect(s).toMatchObject({ name: "work", named: true, machine, folder, tabs: [{ id: r.tab, name: "first", terminals: [r.terminal] }] });
   const term = fleet.snapshot().sessions.find((x) => x.key === r.terminal)!.terminal;
   expect(term.keep).toBe(true);
   expect(term.labels).toMatchObject({ "herdr.space": r.space, "herdr.tab": r.tab });
@@ -96,12 +95,10 @@ test("closing a terminal removes its pane, its empty tab, and its empty space", 
   expect((await doc()).spaces.find((x: any) => x.id === a.space)).toBeUndefined();
 }, 30_000);
 
-test("space.close asks first, then ends its terminals", async () => {
+test("space.close ends its terminals", async () => {
   const a: any = await runCommand(ctx(), "space.new", { machine, folder: "/tmp", argv: ["cat"] });
   await until(() => data().spaces.find((x) => x.id === a.space));
   await runCommand(ctx(), "space.close", { id: a.space });
-  expect(confirmed.at(-1)).toEqual([expect.stringContaining("Close"), expect.any(String), { name: "space.close", args: { id: a.space, confirmed: true } }]);
-  await runCommand(ctx(), "space.close", { id: a.space, confirmed: true });
   await until(() => fleet.snapshot().sessions.find((x) => x.key === a.terminal)?.terminal.state === "finished");
   await until(() => !data().spaces.find((x) => x.id === a.space));
 }, 30_000);

@@ -3,6 +3,7 @@
 import { Stack } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useDefinition } from "../src/definition/controller";
+import { useMachines } from "../src/fleet-store";
 import { validateLayout, type Screen } from "../src/definition/layout";
 import { SHIPPED_DEFINITION } from "../src/definition/controller";
 import { useAppData } from "../src/mods/app-data";
@@ -16,16 +17,20 @@ import { TabBar } from "../src/ui/mods/TabBar";
 const SHIPPED_MAIN = validateLayout(JSON.parse(SHIPPED_DEFINITION["layouts/main.json"])).layout!;
 
 function Header({ screen, id }: { screen: Screen; id: string }) {
+  const right = () => (
+    <View style={styles.header}>
+      {screen.header && <ModBlock mod={screen.header.mod} props={screen.header.props ?? {}} copyId={`${id}/header`} />}
+      <AppMenu />
+    </View>
+  );
   return (
     <Stack.Screen
       options={{
         title: screen.title ?? "",
-        headerRight: () => (
-          <View style={styles.header}>
-            {screen.header && <ModBlock mod={screen.header.mod} props={screen.header.props ?? {}} copyId={`${id}/header`} />}
-            <AppMenu />
-          </View>
-        ),
+        headerRight: right,
+        // iOS 26 wraps header items in a shared Liquid Glass pill, which
+        // renders light grey behind our dark-theme icons. Draw them bare.
+        unstable_headerRightItems: () => [{ type: "custom", element: right(), hidesSharedBackground: true }],
       }}
     />
   );
@@ -37,6 +42,10 @@ export default function Root() {
   const layout = def.layouts[def.settings.layout] ?? def.layouts.main ?? SHIPPED_MAIN;
   const root = layout.root;
   const activeId = useActiveTab(root.type === "tabs" ? root.id : "");
+  // Until the saved machines are read, mods would see none and say to add one.
+  const { loaded } = useMachines();
+
+  if (!loaded) return <View style={[styles.screen, { backgroundColor: t.background }]} />;
 
   if (root.type !== "tabs") {
     return (

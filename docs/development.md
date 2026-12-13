@@ -65,8 +65,7 @@ sessions with scratch state directories, so they never see your terminals.
 ## Definition home
 
 By default, the app reads `${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile` on
-the definition machine. Set `HERDR_MOBILE_HOME` to use another existing,
-writable directory:
+the definition machine. Set `HERDR_MOBILE_HOME` to use another directory:
 
 ```sh
 export HERDR_MOBILE_HOME="$HOME/other/herdr-mobile/customizations"
@@ -77,9 +76,9 @@ hc server start
 Set this variable in the environment that launches `herdr-core`. A value set
 only in the phone app or an `hc` client shell cannot change an already-running
 core. For a service-managed core, set it in that service's environment and
-restart the service. The app passes the value to a quoted remote command; paths
-with spaces are supported. An invalid explicit path is an error, not a silent
-fallback. If unset, the existing XDG/HOME default is unchanged.
+restart the service. The app uses the path as given, including spaces, and
+installs its shipped definition files there. If the variable is unset or empty,
+the app uses the default directory.
 
 ## JavaScript and native changes
 

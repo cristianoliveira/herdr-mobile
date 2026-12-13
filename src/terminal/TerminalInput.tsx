@@ -1,14 +1,16 @@
 // Everything that types into a terminal: the key bar, direct typing through a
-// hidden field, and the message composer. Raw bytes go on the attach stream
-// (instant, and hc's "someone is typing" hold doesn't apply to them); before it
-// is attached, keys and text go through hc instead.
+// hidden field, the message composer, and photos from the camera. Raw bytes go
+// on the attach stream (instant, and hc's "someone is typing" hold doesn't apply
+// to them); before it is attached, keys and text go through hc instead.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
+import * as ImagePicker from "expo-image-picker";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { utf8Encode } from "../hc/bytes";
-import { HcError, type HcConnection } from "../hc/connection";
+import { fleet } from "../fleet-store";
+import { HcError } from "../hc/connection";
 import { updateSettings, useSettings } from "../settings";
 import { colors, fonts, radius, space } from "../ui/theme";
 import { KEY_BAR, keyBytes } from "./keys";
@@ -21,20 +23,30 @@ export type TerminalInputHandle = { openKeyboard(): void };
 type Props = {
   /** Resets typing state when it changes. */
   sessionKey: string;
-  route: { conn: HcConnection; address: string };
   terminal: RefObject<TerminalHandle | null>;
   keyboardHeight: number;
 };
 
 const NAMED: Record<string, string> = { " ": "space", "\x7f": "backspace", "\r": "enter" };
 
-export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function TerminalInput({ sessionKey, route, terminal, keyboardHeight }, ref) {
+// Resolves once the app is in front again. Coming back from the camera, the
+// layout probes the line; a photo put queued ahead of that probe would hold its
+// answer back past the probe's timeout and the line would be closed.
+const inFront = () =>
+  AppState.currentState === "active"
+    ? Promise.resolve()
+    : new Promise<void>((done) => {
+        const sub = AppState.addEventListener("change", (s) => s === "active" && (sub.remove(), done()));
+      });
+
+export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function TerminalInput({ sessionKey, terminal, keyboardHeight }, ref) {
   const settings = useSettings();
   const insets = useSafeAreaInsets();
   const message = settings.inputMode === "message";
   const [ctrl, setCtrl] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [snapping, setSnapping] = useState(false);
   const capture = useRef<TextInput>(null);
   const mirror = useRef("");
   const latest = useRef("");
@@ -42,7 +54,11 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
   const pendingSend = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fail = (e: unknown) => Alert.alert("Could not reach it", e instanceof Error ? e.message : String(e));
-  const call = (method: string, params: object) => route.conn.call(method, { terminal: route.address, ...params });
+  const current = useRef(sessionKey);
+  current.current = sessionKey;
+  // While the machine reconnects, calls wait for it.
+  const call = (method: string, params: Record<string, unknown>, options?: { timeoutMs?: number; retry?: boolean }) =>
+    fleet.callSession(current.current, method, params, options);
 
   const resetMirror = () => {
     mirror.current = "";
@@ -140,6 +156,33 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     }
   };
 
+  // A photo goes straight to the agent: put beside its terminal, its
+  // path sent after the composer's draft, which the agent reads as the question.
+  const takePhoto = async () => {
+    if (snapping) return;
+    setSnapping(true);
+    const session = sessionKey;
+    const stillHere = () => {
+      if (current.current !== session) throw new Error("You left the session before the photo was sent");
+    };
+    try {
+      const allowed = await ImagePicker.requestCameraPermissionsAsync();
+      if (!allowed.granted) return void Alert.alert("No camera", "Allow Herdr to use the camera in the phone's settings.");
+      const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6, base64: true, exif: false });
+      const jpeg = shot.assets?.[0]?.base64;
+      if (!jpeg) return;
+      await inFront();
+      stillHere();
+      // A line that died while the camera was open drops under the put; send it again on the new one.
+      const { path } = await call("terminal.put", { name: "photo.jpg", data: jpeg }, { timeoutMs: 120_000, retry: true });
+      stillHere();
+      const draft = latest.current.trim();
+      await send(`${draft ? `${draft}\n\n` : ""}Photo from my phone: ${path}`);
+    } finally {
+      setSnapping(false);
+    }
+  };
+
   // Enter types a newline, and a lone newline the user typed sends. Dictation
   // apps paste line breaks as Enter too, but right after or right before a burst
   // of text; those stay as newlines in the message.
@@ -182,7 +225,12 @@ export const TerminalInput = forwardRef<TerminalInputHandle, Props>(function Ter
     <>
       <ScrollView horizontal style={styles.keybar} contentContainerStyle={styles.keybarContent} keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false}>
         <Key label="" icon={message ? "keypad-outline" : "chatbox-outline"} accessibilityLabel={message ? "Type directly" : "Write a message"} onPress={() => setMode(message ? "direct" : "message")} />
-        {!message && keyboardHeight === 0 && <Key label="keyboard" onPress={openKeyboard} />}
+        {keyboardHeight > 0 ? (
+          <Key label="" icon="chevron-down" accessibilityLabel="Hide keyboard" onPress={() => Keyboard.dismiss()} />
+        ) : (
+          !message && <Key label="keyboard" onPress={openKeyboard} />
+        )}
+        <Key label="" icon={snapping ? "hourglass-outline" : "camera-outline"} accessibilityLabel="Take a photo for the agent" onPress={() => void takePhoto().catch(fail)} />
         <Key label="ctrl" active={ctrl} onPress={() => setCtrl((c) => !c)} />
         {KEY_BAR.map((k) => (
           <Key key={k.label} label={k.label} onPress={() => pressKey(k.key)} />

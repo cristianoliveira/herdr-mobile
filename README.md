@@ -33,12 +33,14 @@ Then add each machine in Settings → Machines.
 **Spaces** shows your spaces on every machine. **Agents** shows every agent, the ones that need you first.
 Tap an agent to open its terminal.
 
+The camera key under a terminal takes a photo and sends it to the agent at once, after any message you were writing, which it reads as your question. The photo is saved on the agent's machine, beside its terminal, and goes away with the terminal.
+
 ## Make it yours
 
 The app draws its screens with mods: small JavaScript programs in
-`${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile` on one of your machines. Set
-`HERDR_MOBILE_HOME` in the definition machine's herdr-core environment to
-select another home; see [development](docs/development.md#definition-home).
+`${XDG_CONFIG_HOME:-$HOME/.config}/herdr-mobile` on one of your machines.
+To use another folder, set `HERDR_MOBILE_HOME` where herdr-core starts on that
+machine and restart it. See [Definition home](docs/development.md#definition-home).
 Ask an agent there to change them. Copy the agent prompt from Settings → Definition to start.
 Your phone shows the change within a few seconds.
 If something goes wrong, Settings → Definition → Reset layout brings back the shipped screens.
