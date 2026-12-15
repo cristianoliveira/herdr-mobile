@@ -72,6 +72,30 @@ test("the store keeps a layout's last good version and reports the broken one", 
   expect(store.current.layouts.main).toBeUndefined();
 });
 
+test("a bundled personal layout survives syncing a home without settings", () => {
+  const files = { "layouts/main.json": LAYOUT("spaces"), "mods/spaces/main.js": "shipped" };
+  const personal = {
+    "settings.json": '{"layout":"personal"}',
+    "layouts/personal.json": LAYOUT("personal-spaces"),
+    "mods/personal-spaces/main.js": "bundled",
+  };
+  const store = new DefinitionStore({ files, good: { settings: DEFAULT_SETTINGS, layouts: {}, mods: {} } }, personal);
+  expect(store.current.settings.layout).toBe("personal");
+  store.replace(files);
+  expect(store.current.layouts.personal).toMatchObject({ root: { content: { mod: "personal-spaces" } } });
+  expect(store.current.settings.layout).toBe("personal");
+  expect(store.current.errors).toEqual({});
+  expect(store.saved().files).toEqual(files);
+
+  store.apply({ "settings.json": '{"layout":"main"}', "mods/personal-spaces/main.js": "from machine" });
+  expect(store.current.settings.layout).toBe("main");
+  expect(store.file("mods/personal-spaces/main.js")).toBe("from machine");
+
+  store.apply({ "settings.json": null, "mods/personal-spaces/main.js": null });
+  expect(store.current.settings.layout).toBe("personal");
+  expect(store.file("mods/personal-spaces/main.js")).toBe("bundled");
+});
+
 test("the store says which .error files to write and clear", () => {
   const store = new DefinitionStore({ files: { "layouts/main.json": LAYOUT("a"), "mods/a/main.js": "x" }, good: { settings: DEFAULT_SETTINGS, layouts: {}, mods: {} } });
   store.setModError("a", "mods/a/main.js:3: boom");

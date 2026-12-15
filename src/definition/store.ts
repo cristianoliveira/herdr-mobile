@@ -29,7 +29,7 @@ export class DefinitionStore {
   private version = 0;
   private listeners = new Set<() => void>();
 
-  constructor(saved: Saved) {
+  constructor(saved: Saved, private bundled: Readonly<Record<string, string>> = {}) {
     this.files = Object.fromEntries(Object.entries(saved.files).filter(([p]) => isDefinitionPath(p)));
     this.good = saved.good;
     this.recompute();
@@ -51,7 +51,7 @@ export class DefinitionStore {
 
   /** A definition file's text as the phone has it. */
   file(path: string): string | undefined {
-    return this.files[path];
+    return this.files[path] ?? this.bundled[path];
   }
 
   get current(): DefinitionView {
@@ -103,16 +103,18 @@ export class DefinitionStore {
   }
 
   private recompute() {
-    this.def = parseDefinition(this.files);
+    // Keep bundled fallbacks on the phone; the machine's files take precedence.
+    const files = { ...this.bundled, ...this.files };
+    this.def = parseDefinition(files);
     const layouts: Record<string, Layout> = {};
-    for (const p of Object.keys(this.files)) {
+    for (const p of Object.keys(files)) {
       const m = p.match(/^layouts\/([^/]+)\.json$/);
       if (!m) continue;
       const name = m[1];
       layouts[name] = this.def.layouts[name] ?? this.good.layouts[name];
       if (!layouts[name]) delete layouts[name];
     }
-    const settings = this.def.errors.settings && this.files["settings.json"] !== undefined ? this.good.settings : this.def.settings;
+    const settings = this.def.errors.settings && files["settings.json"] !== undefined ? this.good.settings : this.def.settings;
     this.good = { ...this.good, settings, layouts };
     const errors: Record<string, string> = { ...this.def.errors };
     for (const [m, e] of Object.entries(this.modErrors)) {

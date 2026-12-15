@@ -1,5 +1,38 @@
 # Releasing
 
+## Fork alpha on GitHub
+
+The fork's GitHub prerelease ships a standalone ARM64 APK named Herdr Alpha.
+It has a separate app ID and does not use Metro or OTA updates. The APK includes
+our personal layout as its default. A definition machine's files still take
+precedence, and the app does not write the bundled personal files to that machine.
+
+Build from a clean release checkout in the repository's Nix shell. Use the next
+alpha tag and an Android version code higher than the last published APK:
+
+```sh
+nix develop --command env CI=1 HERDR_VARIANT=alpha \
+  RELEASE_TAG=v0.2.0-alpha.2 RELEASE_VERSION_CODE=100003 bash -c '
+    set -e
+    pnpm install --frozen-lockfile
+    pnpm exec expo prebuild --platform android --no-install
+    (cd android && ./gradlew --no-daemon :app:assembleRelease \
+      --init-script ../scripts/release-version.gradle \
+      -PreactNativeArchitectures=arm64-v8a --max-workers=2)
+    bash scripts/sign-alpha-apk.sh \
+      android/app/build/outputs/apk/release/app-release.apk \
+      ".tmp/release/herdr-alpha-$RELEASE_TAG-arm64.apk"
+    (cd .tmp/release && shasum -a 256 "herdr-alpha-$RELEASE_TAG-arm64.apk" > SHA256SUMS)
+  '
+```
+
+Publish the APK and `SHA256SUMS` on a GitHub prerelease in
+`cristianoliveira/herdr-mobile`, using a tag for the exact build commit. Do not
+push to `main` to release an alpha. This APK uses a public test signing key;
+install it only from the fork's release page, and not on the development Pixel.
+
+## Upstream previews
+
 There are two paths. Pick by what changed (see
 [development.md](development.md#javascript-and-native-changes)).
 

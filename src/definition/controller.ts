@@ -6,7 +6,7 @@ import { AppState } from "react-native";
 import { fleet } from "../fleet-store";
 import type { Target } from "../hc/fleet";
 import { getSettings, onSettings } from "../settings";
-import { DEFAULT_FILES } from "./defaults.generated";
+import { DEFAULT_FILES, PERSONAL_FILES } from "./defaults.generated";
 import { DEFAULT_SETTINGS, isDefinitionPath } from "./definition";
 import { remoteOf } from "./remote";
 import { DefinitionStore, type DefinitionView, type Saved } from "./store";
@@ -23,7 +23,7 @@ function loadSaved(): Saved {
   return { files: SHIPPED_DEFINITION, good: { settings: DEFAULT_SETTINGS, layouts: {}, mods: {} } };
 }
 
-export const definition = new DefinitionStore(loadSaved());
+export const definition = new DefinitionStore(loadSaved(), PERSONAL_FILES);
 
 export type SyncStatus = {
   /** The definition machine's name in Machines, or null when there's none. */
