@@ -1,7 +1,7 @@
 ---
 id: TASK-0001
 title: Restore Activity with project pins
-status: todo
+status: doing
 depends_on: []
 priority: normal
 tags: [mobile, activity]
