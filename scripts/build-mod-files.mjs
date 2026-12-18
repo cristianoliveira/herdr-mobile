@@ -47,7 +47,7 @@ defaults["check.mjs"] = check.outputFiles[0].text;
 const personal = {};
 if (process.env.HERDR_VARIANT === "alpha") {
   const files = ["settings.json", "layouts/personal.json"];
-  for (const name of ["personal-spaces", "personal-agents"]) {
+  for (const name of ["personal-spaces", "personal-agents", "personal-activity"]) {
     files.push(`mods/${name}/main.js`, `mods/${name}/mod.json`);
   }
   for (const path of files) personal[path] = readFileSync(join(root, "customizations", path), "utf8");

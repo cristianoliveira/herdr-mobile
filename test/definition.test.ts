@@ -5,6 +5,20 @@ import { cksum } from "../src/definition/cksum";
 import { planInstall } from "../src/definition/install";
 import { DefinitionStore } from "../src/definition/store";
 import { DEFAULT_SETTINGS } from "../src/definition/definition";
+import { DEFAULT_FILES, PERSONAL_FILES } from "../src/definition/defaults.generated";
+
+test.skipIf(process.env.HERDR_VARIANT !== "alpha")("the alpha bundle loads Activity with no definition machine", () => {
+  const store = new DefinitionStore({
+    files: DEFAULT_FILES,
+    good: { settings: DEFAULT_SETTINGS, layouts: {}, mods: {} },
+  }, PERSONAL_FILES);
+
+  expect(store.current.errors).toEqual({});
+  expect(store.current.settings.layout).toBe("personal");
+  expect(store.current.layouts.personal.root).toMatchObject({
+    children: expect.arrayContaining([expect.objectContaining({ id: "activity" })]),
+  });
+});
 
 test("cksum matches the cksum command", () => {
   for (const s of ["", "a", "hello world\n", "ünïcödé ✓ 🚀", "x".repeat(70000)]) {
