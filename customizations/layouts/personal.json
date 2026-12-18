@@ -23,6 +23,19 @@
         }
       },
       {
+        "id": "activity",
+        "title": "Activity",
+        "icon": "time-outline",
+        "screen": {
+          "type": "block",
+          "id": "activity-list",
+          "title": "Activity",
+          "content": {
+            "mod": "personal-activity"
+          }
+        }
+      },
+      {
         "id": "agents",
         "title": "Agents",
         "icon": "sparkles-outline",
