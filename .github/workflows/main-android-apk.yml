@@ -1,0 +1,129 @@
+name: Main Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Verify and build standalone ARM64 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: '1'
+      TMPDIR: /tmp
+      APK_VERSION_CODE: ${{ github.run_number }}
+      APK_SOURCE_REVISION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Confirm source revision
+        run: test "$(git rev-parse HEAD)" = "$APK_SOURCE_REVISION"
+
+      - name: Check signing secrets before building
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_SIGNING_CERT_SHA256; do
+            if [[ -z "${!name}" ]]; then
+              echo "Missing $name. Set up the dedicated standalone signing key in docs/android-standalone.md." >&2
+              exit 1
+            fi
+          done
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.21.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.1
+          cache: pnpm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install hc for integration tests
+        run: |
+          curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Typecheck and test
+        run: pnpm typecheck && pnpm test
+
+      - name: Install Android SDK components
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            'platforms;android-36' 'build-tools;36.0.0' \
+            'ndk;27.0.12077973' 'ndk;27.1.12297006' 'cmake;3.22.1'
+
+      - name: Generate Android project
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Build release APK with bundled JavaScript
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon --console=plain :app:assembleRelease \
+            --init-script ../scripts/standalone-apk.gradle \
+            -PreactNativeArchitectures=arm64-v8a --max-workers=2
+
+      - name: Sign, verify, and record provenance
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNING_CERT_SHA256: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/herdr-standalone-release.p12
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$apk"
+          mkdir -p artifacts
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$ANDROID_KEYSTORE_FILE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out artifacts/herdr-main-standalone-arm64.apk "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs artifacts/herdr-main-standalone-arm64.apk | tee "$RUNNER_TEMP/signature.txt"
+          cert=$(awk -F': ' '/Signer #1 certificate SHA-256 digest/ { print $2; exit }' "$RUNNER_TEMP/signature.txt" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
+          expected=$(printf '%s' "$ANDROID_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
+          test -n "$cert" && test "$cert" = "$expected"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging artifacts/herdr-main-standalone-arm64.apk | grep -F "package: name='dev.juanibiapina.herdrmobile.standalone'"
+          unzip -l artifacts/herdr-main-standalone-arm64.apk | grep -F 'assets/index.android.bundle'
+          printf 'source_revision=%s\nversion_code=%s\napplication_id=%s\n' "$APK_SOURCE_REVISION" "$APK_VERSION_CODE" 'dev.juanibiapina.herdrmobile.standalone' > artifacts/BUILD-INFO.txt
+          (cd artifacts && sha256sum -- *.apk BUILD-INFO.txt > SHA256SUMS)
+
+      - name: Upload verified APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: herdr-main-standalone-${{ github.sha }}
+          path: |
+            artifacts/*.apk
+            artifacts/BUILD-INFO.txt
+            artifacts/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

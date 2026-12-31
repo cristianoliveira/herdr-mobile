@@ -1,0 +1,19 @@
+// Package main-branch standalone APKs as a separate app lineage. Never replace
+// the development/preview package or claim compatibility with its signing key.
+def versionCodeText = System.getenv('APK_VERSION_CODE')
+def revision = System.getenv('APK_SOURCE_REVISION')
+if (!(versionCodeText ==~ /[1-9]\d*/) || !(revision ==~ /[0-9a-f]{40}/)) {
+    throw new GradleException('Set APK_VERSION_CODE and the full APK_SOURCE_REVISION before building.')
+}
+def code = Long.parseLong(versionCodeText)
+if (code > 2100000000) throw new GradleException('APK_VERSION_CODE exceeds the Android limit.')
+
+gradle.beforeProject { project ->
+    project.plugins.withId('com.android.application') {
+        project.extensions.getByName('androidComponents').finalizeDsl { android ->
+            android.defaultConfig.applicationId = 'dev.juanibiapina.herdrmobile.standalone'
+            android.defaultConfig.versionCode = (int) code
+            android.defaultConfig.versionName = "main-${revision.substring(0, 12)}"
+        }
+    }
+}
