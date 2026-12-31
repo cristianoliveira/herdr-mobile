@@ -9,10 +9,12 @@ a 30-day workflow artifact. It does not publish a GitHub release, change OTA
 configuration, install anything, or push code.
 
 This is a separate install lineage: package ID
-`dev.juanibiapina.herdrmobile.standalone`. It does not overwrite or upgrade the
-existing development/preview app. The APK has its JavaScript embedded and
-requires neither Expo login nor Metro. The app's existing Expo update
-configuration is not changed by this workflow.
+`dev.juanibiapina.herdrmobile.standalone` and URL scheme
+`herdrmobile-standalone`. It does not overwrite or upgrade the existing
+development/preview app. The standalone build disables Expo Updates and embeds
+its JavaScript, so it requires neither Expo login, OTA, nor Metro. Normal
+builds retain the existing package, scheme, and OTA configuration. See
+[releasing.md](releasing.md) for the existing preview APK and OTA paths.
 
 ## One-time signing setup
 
@@ -57,11 +59,12 @@ for a current main commit if needed.
 
 On a **non-development Samsung phone**, download the APK, allow installation
 from that browser if Android asks, and install it. For USB installation on that
-phone:
+phone, select its serial explicitly (get it from `adb devices`) so a connected
+development phone cannot receive the APK:
 
 ```sh
 sha256sum --check SHA256SUMS
-adb install -r herdr-main-standalone-arm64.apk
+adb -s <samsung-serial> install -r herdr-main-standalone-arm64.apk
 ```
 
 Android rejects an update with a mismatched signing certificate; stop there.

@@ -1,7 +1,10 @@
 # Releasing
 
-There are two paths. Pick by what changed (see
-[development.md](development.md#javascript-and-native-changes)).
+There are two existing release paths plus the standalone main-branch artifact
+workflow. Pick by what changed (see
+[development.md](development.md#javascript-and-native-changes)). For an Expo-login-
+free Android APK from `main`, see [android-standalone.md](android-standalone.md); it
+uses a separate package and signing lineage.
 
 ## JavaScript change: push to `main`
 
