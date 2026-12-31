@@ -1,0 +1,7 @@
+on:
+  change: "**/*"
+
+jobs:
+  - name: guardrails
+    run: "pnpm typecheck && pnpm test"
+    ignore: "node_modules/**"
