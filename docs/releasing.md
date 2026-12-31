@@ -11,9 +11,10 @@ uses a separate package and signing lineage.
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, then publishes an
 update to the EAS `preview` channel, which the APK is built to follow. A push
 that changes only the repo's docs (top-level Markdown and `docs/`) publishes
-nothing; the shipped home's Markdown is app content and does publish. Updates are published for
-Android only. CI needs the `EXPO_TOKEN` repository secret. When CI is down,
-publish by hand:
+nothing; the shipped home's Markdown is app content and does publish. Android
+preview publishing requires the `EXPO_TOKEN` repository secret. If it is missing,
+CI still runs typecheck and tests but skips preview publishing. The standalone
+APK workflow is unaffected. To publish by hand with Expo access:
 
 ```sh
 pnpm run publish:update --message "what changed"
