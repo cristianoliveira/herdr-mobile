@@ -1,3 +1,9 @@
+on:
+  ignore:
+    - "src/mods/runtime.generated.ts"
+    - "src/definition/defaults.generated.ts"
+    - "src/terminal/terminal-html.generated.ts"
+
 jobs:
   - name: typecheck
     run: "pnpm typecheck"
