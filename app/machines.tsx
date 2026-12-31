@@ -12,6 +12,7 @@ import { useKeyboardHeight } from "../src/ui/keyboard";
 import { explainError, linkColor } from "../src/ui/machine-display";
 import { TextField } from "../src/ui/TextField";
 import { colors, fonts, radius, space } from "../src/ui/theme";
+import { isValidMachinePort } from "../src/ui/machine-validation";
 
 export default function Machines() {
   const { links } = useFleet();
@@ -19,6 +20,7 @@ export default function Machines() {
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const keyboard = useKeyboardHeight();
 
   useEffect(() => {
@@ -52,10 +54,10 @@ export default function Machines() {
                   hint={l.state === "connected" ? `${address}\nherdr-core ${l.version} · core “${l.core?.name}”${seen}` : address}
                 >
                   <View style={styles.rowActions}>
-                    <Pressable onPress={() => { setAdding(false); setEditing(m.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Edit ${m.name}`}>
+                    <Pressable disabled={saving} onPress={() => { setAdding(false); setEditing(m.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Edit ${m.name}`}>
                       <Text style={styles.edit}>Edit</Text>
                     </Pressable>
-                    <Pressable onPress={() => remove(m)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${m.name}`}>
+                    <Pressable disabled={saving || editing === m.id} onPress={() => remove(m)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${m.name}`}>
                       <Text style={styles.remove}>Remove</Text>
                     </Pressable>
                   </View>
@@ -77,6 +79,7 @@ export default function Machines() {
           key={editing}
           initial={machines.find((m) => m.id === editing)!}
           onCancel={() => setEditing(null)}
+          onSavingChange={setSaving}
           onSave={async (updated) => {
             try {
               await setMachines(machines.map((m) => m.id === updated.id ? updated : m));
@@ -90,6 +93,7 @@ export default function Machines() {
         <MachineForm
           key="add"
           onCancel={() => setAdding(false)}
+          onSavingChange={setSaving}
           onSave={async (m) => {
             try {
               await setMachines([...machines, m]);
@@ -121,14 +125,14 @@ export default function Machines() {
   );
 }
 
-function MachineForm({ initial, onSave, onCancel }: { initial?: MachineConfig; onSave: (m: MachineConfig) => Promise<void>; onCancel: () => void }) {
+function MachineForm({ initial, onSave, onCancel, onSavingChange }: { initial?: MachineConfig; onSave: (m: MachineConfig) => Promise<void>; onCancel: () => void; onSavingChange: (saving: boolean) => void }) {
   const [host, setHost] = useState(initial?.host ?? "");
   const [user, setUser] = useState(initial?.user ?? "");
   const [port, setPort] = useState(String(initial?.port ?? 22));
   const [name, setName] = useState(initial?.name ?? "");
   const [saving, setSaving] = useState(false);
   const portNumber = Number(port);
-  const ready = !!host.trim() && !!user.trim() && /^\\d+$/.test(port) && portNumber >= 1 && portNumber <= 65535;
+  const ready = !!host.trim() && !!user.trim() && isValidMachinePort(port);
   const title = initial ? `Edit ${initial.name}` : "Add a machine";
 
   return (
@@ -139,13 +143,14 @@ function MachineForm({ initial, onSave, onCancel }: { initial?: MachineConfig; o
         <Field label="Port" value={port} onChange={setPort} keyboardType="number-pad" />
         <Field label="Name (optional)" value={name} onChange={setName} placeholder={host || "server"} />
         <View style={styles.actions}>
-          <Button variant="secondary" title="Cancel" onPress={onCancel} />
+          <Button variant="secondary" title="Cancel" disabled={saving} onPress={onCancel} />
           <Button
             title={initial ? "Save" : "Add"}
             disabled={!ready || saving}
             style={styles.flex}
             onPress={async () => {
               setSaving(true);
+              onSavingChange(true);
               try {
                 await onSave({
                   id: initial?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -153,6 +158,7 @@ function MachineForm({ initial, onSave, onCancel }: { initial?: MachineConfig; o
                 });
               } finally {
                 setSaving(false);
+                onSavingChange(false);
               }
             }}
           />
