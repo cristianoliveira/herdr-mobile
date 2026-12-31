@@ -160,7 +160,7 @@ export default class Spaces extends View {
         .child(div().text_size(14).font_bold().text_color("#ffffff").child(s.name[0]?.toUpperCase() ?? "?"))))
       .child(div().flex_shrink().max_w(220).truncate().text_size(16).text_color(t.foreground).child(s.name))
       .child(g ? this.tail(g, tree, s.name, t) : div().flex_1())
-      .when(this.favoriteIds?.has(s.id), (el) => el.child(svg("icons/ui/star.svg").size(16).text_color(t.ansi3)))
+      .when(this.favoriteIds?.has(s.id), (el) => el.child(svg("icons/ui/pin.svg").size(16).text_color(t.ansi3)))
       .when(needs, (el) => el.child(div().size(9).rounded_full().bg(t[s.status])));
   }
 

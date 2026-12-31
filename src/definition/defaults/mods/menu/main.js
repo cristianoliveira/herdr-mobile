@@ -36,7 +36,7 @@ export default class Menu extends View {
       const favorites = shared("spaces.favorites") ?? [];
       const favorite = favorites.includes(s.id);
       return [
-        [favorite ? "Unfavorite" : "Favorite", favorite ? "star-off" : "star", () => setShared("spaces.favorites", favorite ? favorites.filter((id) => id !== s.id) : [...favorites, s.id])],
+        [favorite ? "Unfavorite" : "Favorite", favorite ? "pin-off" : "pin", () => setShared("spaces.favorites", favorite ? favorites.filter((id) => id !== s.id) : [...favorites, s.id])],
         ["Rename", "square-pen", () => openOverlay({ mod: "prompt", kind: "dialog", props: { title: "Rename space", label: "Name", value: s.named ? s.name : "", hint: "Empty: called after its folder again.", field: "name", command: { name: "space.rename", args: { id: s.id } } } })],
         ["New tab", "plus", () => openOverlay({ mod: "new-menu", kind: "sheet", props: { space: s.id } })],
         ...(at > 1 ? [["Move up", "chevron-left", () => run("space.move", { id: s.id, index: at - 1 })]] : []),
