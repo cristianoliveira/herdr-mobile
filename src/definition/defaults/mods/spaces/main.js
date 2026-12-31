@@ -5,6 +5,7 @@
 
 import { View, div, h_flex, v_flex, svg } from "herdr-ui";
 import { spaces, machines, terminals, run, openOverlay, exec, theme, shared, setShared, props } from "herdr";
+import { partitionFavorites } from "./favorites.js";
 
 // One strong color per hue, the same in every mod that draws space avatars.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
@@ -159,6 +160,7 @@ export default class Spaces extends View {
         .child(div().text_size(14).font_bold().text_color("#ffffff").child(s.name[0]?.toUpperCase() ?? "?"))))
       .child(div().flex_shrink().max_w(220).truncate().text_size(16).text_color(t.foreground).child(s.name))
       .child(g ? this.tail(g, tree, s.name, t) : div().flex_1())
+      .when(this.favoriteIds?.has(s.id), (el) => el.child(svg("icons/ui/star.svg").size(16).text_color(t.ansi3)))
       .when(needs, (el) => el.child(div().size(9).rounded_full().bg(t[s.status])));
   }
 
@@ -170,12 +172,15 @@ export default class Spaces extends View {
     if (due.size) cx.timer.after(300, (cx) => this.refresh(cx, due));
     const color = colors();
     const sp = spaces();
+    const favoriteIds = shared("spaces.favorites") ?? [];
+    const { favorites, ordinary } = partitionFavorites(sp, favoriteIds);
+    this.favoriteIds = new Set(favoriteIds);
     const names = [...new Set([...machines().map((m) => m.name), ...sp.map((s) => s.machine)])];
     const groups = names.flatMap((m) => {
       const machine = machines().find((x) => x.name === m);
       const connected = machine?.state === "connected";
       const folded = this.folded.has(m);
-      const mine = sp.filter((s) => s.machine === m);
+      const mine = ordinary.filter((s) => s.machine === m);
       const head = h_flex().id(`machine-${m}`).h(44).px(16).gap(10).items_center()
         .on_click((_e, cx) => {
           folded ? this.folded.delete(m) : this.folded.add(m);
@@ -193,12 +198,18 @@ export default class Spaces extends View {
       if (folded) return [head];
       const rows = mine.length
         ? this.ordered(mine, terms).map((r) => this.row(r, t, color[r.s.id]))
-        : [div().px(16).py(10).text_size(14).text_color(t.dim).child(connected ? "No spaces. Tap + to start one." : "Not connected.")];
+        : favorites.some((s) => s.machine === m) ? []
+          : [div().px(16).py(10).text_size(14).text_color(t.dim).child(connected ? "No spaces. Tap + to start one." : "Not connected.")];
       return [head, ...rows];
     });
+    const favoriteSection = favorites.length ? [
+      h_flex().id("favorites-heading").h(40).px(16).items_center()
+        .child(div().text_size(13).font_semibold().text_color(t.muted).child("Favorites")),
+      ...favorites.map((s) => this.row({ s, g: this.git[this.key(s, terms)] ?? null, tree: false }, t, color[s.id])),
+    ] : [];
     return v_flex().size_full().bg(t.background).overflow_y_scroll().pb(24)
       .on_refresh((_e, cx) => this.refresh(cx))
-      .children(groups)
+      .children([...favoriteSection, ...groups])
       .when(names.length === 0, (el) => el.child(div().p(24).text_color(t.muted).child("Add a machine in Settings to see its spaces.")));
   }
 }
