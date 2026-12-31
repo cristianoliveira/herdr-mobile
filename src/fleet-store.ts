@@ -19,8 +19,9 @@ export async function startFleet() {
 }
 
 export async function setMachines(next: MachineConfig[]) {
-  machines = next;
+  // Persist first so a storage failure leaves the visible fleet unchanged.
   await saveMachines(next);
+  machines = next;
   fleet.setMachines(next);
   listeners.forEach((l) => l());
 }

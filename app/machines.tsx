@@ -18,6 +18,7 @@ export default function Machines() {
   const { machines } = useMachines();
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const keyboard = useKeyboardHeight();
 
   useEffect(() => {
@@ -50,9 +51,14 @@ export default function Machines() {
                   left={<Dot color={linkColor(l.state)} size={10} />}
                   hint={l.state === "connected" ? `${address}\nherdr-core ${l.version} · core “${l.core?.name}”${seen}` : address}
                 >
-                  <Pressable onPress={() => remove(m)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${m.name}`}>
-                    <Text style={styles.remove}>Remove</Text>
-                  </Pressable>
+                  <View style={styles.rowActions}>
+                    <Pressable onPress={() => { setAdding(false); setEditing(m.id); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Edit ${m.name}`}>
+                      <Text style={styles.edit}>Edit</Text>
+                    </Pressable>
+                    <Pressable onPress={() => remove(m)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${m.name}`}>
+                      <Text style={styles.remove}>Remove</Text>
+                    </Pressable>
+                  </View>
                 </Row>
                 {l.state !== "connected" && l.error && (
                   <View style={styles.problem}>
@@ -66,16 +72,35 @@ export default function Machines() {
         </Section>
       )}
 
-      {adding ? (
-        <AddMachine
+      {editing ? (
+        <MachineForm
+          key={editing}
+          initial={machines.find((m) => m.id === editing)!}
+          onCancel={() => setEditing(null)}
+          onSave={async (updated) => {
+            try {
+              await setMachines(machines.map((m) => m.id === updated.id ? updated : m));
+              setEditing(null);
+            } catch {
+              Alert.alert("Could not save machine", "Your changes are still here. Try again.");
+            }
+          }}
+        />
+      ) : adding ? (
+        <MachineForm
+          key="add"
           onCancel={() => setAdding(false)}
-          onAdd={async (m) => {
-            await setMachines([...machines, m]);
-            setAdding(false);
+          onSave={async (m) => {
+            try {
+              await setMachines([...machines, m]);
+              setAdding(false);
+            } catch {
+              Alert.alert("Could not save machine", "Your changes are still here. Try again.");
+            }
           }}
         />
       ) : (
-        <Button title="Add a machine" onPress={() => setAdding(true)} />
+        <Button title="Add a machine" onPress={() => { setEditing(null); setAdding(true); }} />
       )}
 
       <Section title="This phone's SSH key">
@@ -96,15 +121,18 @@ export default function Machines() {
   );
 }
 
-function AddMachine({ onAdd, onCancel }: { onAdd: (m: MachineConfig) => void; onCancel: () => void }) {
-  const [host, setHost] = useState("");
-  const [user, setUser] = useState("");
-  const [port, setPort] = useState("22");
-  const [name, setName] = useState("");
-  const ready = !!host.trim() && !!user.trim() && Number(port) > 0;
+function MachineForm({ initial, onSave, onCancel }: { initial?: MachineConfig; onSave: (m: MachineConfig) => Promise<void>; onCancel: () => void }) {
+  const [host, setHost] = useState(initial?.host ?? "");
+  const [user, setUser] = useState(initial?.user ?? "");
+  const [port, setPort] = useState(String(initial?.port ?? 22));
+  const [name, setName] = useState(initial?.name ?? "");
+  const [saving, setSaving] = useState(false);
+  const portNumber = Number(port);
+  const ready = !!host.trim() && !!user.trim() && /^\\d+$/.test(port) && portNumber >= 1 && portNumber <= 65535;
+  const title = initial ? `Edit ${initial.name}` : "Add a machine";
 
   return (
-    <Section title="Add a machine">
+    <Section title={title}>
       <Cell>
         <Field label="Host" value={host} onChange={setHost} placeholder="server or 100.64.0.1" />
         <Field label="User" value={user} onChange={setUser} placeholder="your user" />
@@ -113,18 +141,20 @@ function AddMachine({ onAdd, onCancel }: { onAdd: (m: MachineConfig) => void; on
         <View style={styles.actions}>
           <Button variant="secondary" title="Cancel" onPress={onCancel} />
           <Button
-            title="Add"
-            disabled={!ready}
+            title={initial ? "Save" : "Add"}
+            disabled={!ready || saving}
             style={styles.flex}
-            onPress={() =>
-              onAdd({
-                id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-                name: name.trim() || host.trim(),
-                host: host.trim(),
-                user: user.trim(),
-                port: Number(port),
-              })
-            }
+            onPress={async () => {
+              setSaving(true);
+              try {
+                await onSave({
+                  id: initial?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+                  name: name.trim() || host.trim(), host: host.trim(), user: user.trim(), port: portNumber,
+                });
+              } finally {
+                setSaving(false);
+              }
+            }}
           />
         </View>
       </Cell>
@@ -148,6 +178,8 @@ const styles = StyleSheet.create({
   error: { color: colors.blocked, fontSize: 13 },
   problem: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.sm },
   remove: { color: colors.blocked, fontSize: 14 },
+  edit: { color: colors.accent, fontSize: 14 },
+  rowActions: { flexDirection: "row", gap: space.md },
   key: { color: colors.text, fontFamily: fonts.mono, fontSize: 12, backgroundColor: colors.bg, padding: space.md - 2, borderRadius: radius.sm + 2 },
   actions: { flexDirection: "row", gap: space.md - 2, marginTop: space.xs },
   flex: { flex: 1 },
