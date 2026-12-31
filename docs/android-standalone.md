@@ -2,11 +2,13 @@
 
 `.github/workflows/main-android-apk.yml` builds an ARM64 release APK for every
 push to `main`, and can build the selected revision from **Actions → Main
-Android APK → Run workflow**. It runs typecheck and tests before building,
-embeds the JavaScript bundle, signs and verifies the APK, checks its package
-name and embedded bundle, then uploads the APK, checksum, and source revision as
-a 30-day workflow artifact. It does not publish a GitHub release, change OTA
-configuration, install anything, or push code.
+Android APK → Run workflow**. It embeds the JavaScript bundle, signs and verifies
+the APK, checks its package name and embedded bundle, then uploads the APK,
+checksum, and source revision as a 30-day workflow artifact.
+
+Typecheck and tests run separately in **CI** and do not block the APK build.
+The APK workflow does not publish a GitHub release, change OTA configuration,
+install anything, or push code.
 
 This is a separate install lineage: package ID
 `dev.juanibiapina.herdrmobile.standalone` and URL scheme
