@@ -26,7 +26,7 @@ updates; those require a development client and Metro.
 pnpm install          # also generates the terminal page and the embedded mod files
 pnpm test             # against real scratch hc cores; builds the mod engine's C core with cc
 pnpm typecheck
-fzz watch             # rerun typecheck and tests when files change
+fzz watch             # typecheck changed code; run changed tests in parallel
 ```
 
 The tests need `hc` and `cc` on `PATH`. They run their cores in scratch

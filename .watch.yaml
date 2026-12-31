@@ -1,7 +1,19 @@
-on:
-  change: "**/*"
-
 jobs:
-  - name: guardrails
-    run: "pnpm typecheck && pnpm test"
-    ignore: "node_modules/**"
+  - name: typecheck
+    run: "pnpm typecheck"
+    change:
+      - "app/**/*.ts"
+      - "app/**/*.tsx"
+      - "src/**/*.ts"
+      - "src/**/*.tsx"
+      - "test/**/*.ts"
+      - "test/**/*.tsx"
+      - "tsconfig.json"
+    parallel: checks
+
+  - name: changed-test
+    run: "pnpm test -- \"$FZZ_TRIGGER_RELATIVE_PATH\""
+    change:
+      - "test/**/*.test.ts"
+      - "test/**/*.test.tsx"
+    parallel: checks
